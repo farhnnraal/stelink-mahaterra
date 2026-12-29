@@ -1,11 +1,40 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
 
+// Import needed package for Maplibre GL
+import {Map, NavigationControl, setWorkerUrl} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
 function App() {
   const [count, setCount] = useState(0)
+
+  // Setup for map - Maplibre setup
+  const mapRef = useRef<HTMLDivElement | null>(null);
+
+  setWorkerUrl(workerUrl);
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    const map = new Map({
+      container: mapRef.current,
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [117.16191088837364, -0.5091087580169826],
+      zoom: 16,
+      // pitch: 60,
+      // bearing: -20
+    });
+
+    map.addControl(new NavigationControl());
+    map.on('style.load', () => map.setProjection({ type: 'mercator' }));
+    map.on('error', (e) => console.error('Map error:', e.error));
+
+    return () => { map.remove(); };
+  }, []);
 
   return (
     <>
@@ -29,6 +58,9 @@ function App() {
           Count is {count}
         </button>
       </section>
+
+      {/* Setup for map canvas - Maplibre GL Setup */}
+      <div ref={mapRef} className="h-72 w-full bg-red-400"></div>
 
       <div className="ticks"></div>
 
