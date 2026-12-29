@@ -2,52 +2,26 @@ import { useState, useEffect, useRef } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
+import { getForecast, type Forecast } from './api/open-meteo'
 import './App.css'
-
-import {Map, NavigationControl, setWorkerUrl} from 'maplibre-gl'
-import workUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import 'maplibre-gl/dist/maplibre-gl.css';
 
 function App() {
   const [count, setCount] = useState(0)
 
-  const mapRef = useRef<HTMLDivElement | null>(null)
-
-  setWorkerUrl(workUrl)
+  const [forecast, setForecast] = useState<Forecast | null>(null)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!mapRef.current) return;
+    const controller = new AbortController()
 
-    const map = new Map({
-      container: mapRef.current,
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [117.16191088837364, -0.5091087580169826],
-      zoom: 16,
-      pitch: 70,
-    })
+    getForecast(-0.5091087580169826, 117.16191088837364, controller.signal)
+      .then(setForecast)
+      .catch((e) => {
+        if (e.name !== 'AbortError') setError(e.message)
+      })
 
-    const TERRAIN_URL = 'https://tiles.mapterhorn.com/tilejson.json'
-
-    map.addControl(new NavigationControl);
-    map.on('error', (e) => console.error('Map error:', e.error));
-    map.on('load', () => {
-      map.addSource('terrain', { type: 'raster-dem', url: TERRAIN_URL })
-      map.addSource('hillshade', { type: 'raster-dem', url: TERRAIN_URL })
-      
-      const buildings = map
-        .getStyle()
-        .layers.find((l) => l.type === 'fill-extrusion')
-
-      map.addLayer(
-        { id: 'hills', type: 'hillshade', source: 'hillshade'},
-        buildings?.id,
-      )
-
-      map.setTerrain({ source: 'terrain', exaggeration: 1.5 })
-    })
-
-    return () => { map.remove(); };
-  })
+      return () => controller.abort()
+  }, [])
 
   return (
     <>
@@ -155,7 +129,28 @@ function App() {
         </div>
       </section>
 
-      <div className='w-full h-100' ref={mapRef}></div>
+      <div className='bg-red-200 w-full'>
+        {error && <p>{error}</p>}
+        {!forecast && !error && <p>Loading weather...</p>}
+        {forecast && (
+          <div>
+            <p>
+              Now: {forecast.current.temperature_2m}°C,
+              humidity {forecast.current.relative_humidity_2m}%,
+              wind {forecast.current.wind_speed_10m} km/h
+            </p>
+            <ul>
+              {forecast.daily.time.map((day, i) => (
+                <li key={day}>
+                  {day}: {forecast.daily.temperature_2m_min[i]} to{' '}
+                  {forecast.daily.temperature_2m_max[i]}°C, rain chance{' '}
+                  {forecast.daily.precipitation_probability_max[i]}%
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       <div className="ticks"></div>
       <section id="spacer"></section>
